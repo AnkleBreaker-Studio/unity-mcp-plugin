@@ -102,12 +102,31 @@ namespace UnityMCP.Editor
             MCPSettingsManager.AutoStart &&
             (MCPSettingsManager.StartOnVirtualPlayers || !MCPScenarioCommands.IsVirtualPlayer());
 
+        /// <summary>Command-line switch that lets a batch-mode editor, such as a headless server clone, start the bridge.</summary>
+        public const string BatchModeSwitch = "-mcpBatchMode";
+
+        private static bool MayStartInThisProcess =>
+            MayStartIn(Application.isBatchMode, AssetDatabase.IsAssetImportWorkerProcess(), Environment.GetCommandLineArgs());
+
+        /// <summary>
+        /// A windowed editor always may; a batch-mode editor only when launched with
+        /// <see cref="BatchModeSwitch"/>; an asset import worker never.
+        /// </summary>
+        internal static bool MayStartIn(bool batchMode, bool importWorker, string[] arguments)
+        {
+            if (importWorker) return false;
+            if (!batchMode) return true;
+            return arguments != null && Array.Exists(arguments,
+                a => string.Equals(a, BatchModeSwitch, StringComparison.OrdinalIgnoreCase));
+        }
+
         static MCPBridgeServer()
         {
             // Skip batch-mode Unity subprocesses (AssetImportWorker, CLI builds, etc.).
             // These are short-lived, don't need MCP access, and would otherwise claim
             // ports in the 7890-7899 range and exhaust availability for real editors.
-            if (Application.isBatchMode) return;
+            // A long-lived headless editor opts in with -mcpBatchMode.
+            if (!MayStartInThisProcess) return;
 
             // Initialize types that HTTP workers use here, on the main thread, before the listener starts.
             // Their initializers read SessionState/EditorPrefs; run first on a worker, they fail for the whole domain.
@@ -174,8 +193,8 @@ namespace UnityMCP.Editor
         {
             if (_isRunning) return;
 
-            // Batch-mode subprocesses (AssetImportWorker, etc.) must never start the server.
-            if (Application.isBatchMode) return;
+            // Batch-mode subprocesses (AssetImportWorker, etc.) never start the server, unless opted in.
+            if (!MayStartInThisProcess) return;
 
             // Ensure console log capture is active before anything else
             MCPConsoleCommands.EnsureListening();

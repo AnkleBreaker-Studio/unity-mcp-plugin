@@ -2,6 +2,11 @@
 
 All notable changes to this package will be documented in this file.
 
+## [2.42.0] - 2026-12-18
+
+### Added
+- A batch-mode editor launched with `-mcpBatchMode` starts the MCP bridge, so a headless server clone (`-batchmode -nographics`) can be driven like a windowed editor. Without the switch nothing changes: batch-mode editors and asset import workers never start the bridge.
+
 ## [2.41.5] - 2026-11-21
 
 ### Removed
